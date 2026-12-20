@@ -1,0 +1,14 @@
+.DS_Store
+.trash/
+.obsidian/
+__pycache__/
+*.pyc
+
+# 비밀 값
+.env
+.env.*
+!.env.example
+
+# 실행 중에만 쓰는 파일
+inbox/.done
+.review.lock

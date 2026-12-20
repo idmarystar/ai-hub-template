@@ -1,0 +1,83 @@
+#!/bin/bash
+# 임시 홈 폴더에서 설치, 정리, 연결 해제, 공개 저장소 차단을 검사한다.
+# 실제 설정과 Claude 사용량은 건드리지 않는다. 임시 폴더는 지우지 않고 위치를 알려 준다.
+set -uo pipefail
+SRC="$(cd "$(dirname "$0")/.." && pwd)"
+TMP="$(mktemp -d)"
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com GIT_CONFIG_GLOBAL=/dev/null
+pass=0; fail=0
+ok() { if eval "$2"; then pass=$((pass+1)); echo "통과: $1"; else fail=$((fail+1)); echo "실패: $1"; fi; }
+
+fresh() {   # 새 홈 폴더에 템플릿을 복사하고 첫 commit을 만든다
+  export HOME="$TMP/$1"; HUB="$HOME/ai-hub"; mkdir -p "$HUB"
+  (cd "$SRC" && tar --exclude ./.git -cf - .) | (cd "$HUB" && tar -xf -)
+  cd "$HUB" || exit 1
+  git init -q -b main; git add -A; git commit -q -m init
+}
+fake() {    # 가짜 AI: 받은 인자를 저장하고 $1의 명령을 실행한다. $R은 결과 기록 경로
+  {
+    echo '#!/bin/bash'
+    echo 'printf "%s\n" "$@" > "$HOME/args"'
+    echo 'R="$(printf "%s" "$2" | grep -oE "inbox/reports/[0-9-]+\.md" | head -1)"'
+    echo "$1"
+  } > "$HOME/fake"
+  chmod +x "$HOME/fake"; export HUB_CLAUDE_BIN="$HOME/fake"
+}
+
+fresh install
+mkdir -p "$HOME/.claude/skills/worklog-daily" "$HOME/.codex"
+echo mine > "$HOME/.claude/skills/worklog-daily/SKILL.md"
+echo "내 지침" > "$HOME/.claude/CLAUDE.md"; echo "codex 지침" > "$HOME/.codex/AGENTS.md"
+bash scripts/setup.sh >/dev/null; bash scripts/setup.sh >/dev/null
+ok "새 스킬 연결" '[ -f "$HOME/.claude/skills/ltm-lookup/SKILL.md" ] && [ -f "$HOME/.agents/skills/ltm-lookup/SKILL.md" ]'
+ok "기존 스킬 보존" '[ "$(cat "$HOME/.claude/skills/worklog-daily/SKILL.md")" = mine ]'
+ok "기존 Codex 지침 보존" '[ "$(cat "$HOME/.codex/AGENTS.md")" = "codex 지침" ]'
+ok "Claude 지침은 한 줄만 추가" 'grep -q "내 지침" "$HOME/.claude/CLAUDE.md" && [ "$(grep -c "@$HUB/AGENTS.md" "$HOME/.claude/CLAUDE.md")" = 1 ]'
+bash scripts/unlink.sh >/dev/null
+ok "연결 해제" '[ ! -e "$HOME/.claude/skills/ltm-lookup" ] && [ "$(cat "$HOME/.claude/CLAUDE.md")" = "내 지침" ] && [ -f "$HOME/.claude/skills/worklog-daily/SKILL.md" ]'
+printf 'key = sk-%s\n' "$(printf 'a%.0s' $(seq 30))" > memory/key.md; git add -A
+ok "비밀 값 commit 막기" '! git commit -q -m x >/dev/null 2>&1'
+
+fresh empty; fake 'touch "$HOME/called"'
+bash scripts/review-inbox.sh >/dev/null
+ok "빈 inbox면 AI를 부르지 않음" '[ ! -e "$HOME/called" ]'
+
+fresh merge
+printf '작성: Claude\n' > "inbox/directives/2026-01-05-한글 이름.md"; printf '작성: Codex\n' > inbox/2026-01-05-weak.md
+fake 'echo "- commit 메시지는 한국어로 쓴다." >> AGENTS.md; mkdir -p skills/new; echo "# new" > skills/new/SKILL.md; echo "작성: Claude" > "$R"; printf "inbox/directives/2026-01-05-한글 이름.md\nREADME.md\n" > inbox/.done'
+bash scripts/review-inbox.sh >/dev/null
+ok "통과한 변경 반영" 'grep -q "한국어로 쓴다" AGENTS.md && [ -z "$(git status --porcelain)" ]'
+ok "처리한 파일만 보관" '[ -n "$(find inbox/archive -name "*이름.md")" ] && [ ! -e "inbox/directives/2026-01-05-한글 이름.md" ] && [ -f inbox/2026-01-05-weak.md ] && [ -f README.md ]'
+ok "새 스킬 자동 연결" '[ -f "$HOME/.claude/skills/new/SKILL.md" ]'
+ok "AI에게 명령 실행 도구를 주지 않음" 'grep -qx "Read,Glob,Grep,Edit,Write" "$HOME/args" && ! grep -q "^Bash" "$HOME/args"'
+
+blocked() { # $1 이름, $2 가짜 AI 동작, $3 임시 폴더 이름
+  fresh "$3"; printf '작성: AI\n' > inbox/a.md; fake "$2"
+  before="$(cat AGENTS.md scripts/*.sh | shasum)"
+  bash scripts/review-inbox.sh >/dev/null 2>&1; code=$?
+  ok "$1" '[ $code -ne 0 ] && [ "$before" = "$(cat AGENTS.md scripts/*.sh | shasum)" ] && [ -f inbox/a.md ] && [ -f memory/profile.md ] && [ "$(git symbolic-ref --short HEAD)" = main ] && git branch | grep -q review/ && [ -z "$(git status --porcelain)" ] && [ ! -e .review.lock ]'
+}
+blocked "기존 줄 삭제 막기" 'sed "1d" AGENTS.md > t && mv t AGENTS.md; echo r > "$R"; echo inbox/a.md > inbox/.done' b1
+blocked "스크립트 수정 막기" 'echo "# x" >> scripts/sync.sh; echo r > "$R"' b2
+blocked "파일 삭제 막기" 'rm memory/profile.md; echo r > "$R"' b3
+blocked "결과 기록 없으면 막기" 'echo "- 새 규칙" >> AGENTS.md' b4
+blocked "AI 오류면 막기" 'echo "- 새 규칙" >> AGENTS.md; echo r > "$R"; exit 1' b5
+
+fresh ltm
+a="$(python3 scripts/ltm.py add --date 2026-01-05 --topic 배포 --summary "금요일에는 배포하지 않는다" --source worklog/weekly/2026-W02.md)"
+b="$(python3 scripts/ltm.py add --date 2026-01-12 --topic 배포 --summary "금요일 오전까지 배포한다" --source worklog/weekly/2026-W03.md)"
+python3 scripts/ltm.py retire "$a" --by "$b" >/dev/null
+ok "장기 메모리 교체" '[ "$(python3 scripts/ltm.py search 배포 | wc -l | tr -d " ")" = 1 ] && python3 scripts/ltm.py search 배포 --all | grep -q "retired → $b"'
+ok "하루 작업 모으기" 'python3 scripts/collect_day.py "$(date +%F)" | grep -q " init$"'
+
+fresh sync
+git init -q --bare "$HOME/remote/me/hub.git"; git remote add origin "$HOME/remote/me/hub.git"; mkdir "$HOME/bin"
+refuse() {  # 저장소 주소가 $2로 응답할 때 올리지 않고 멈추는지 본다
+  printf '#!/bin/bash\nprintf %s\n' "$2" > "$HOME/bin/curl"; chmod +x "$HOME/bin/curl"
+  out="$(PATH="$HOME/bin:$PATH" bash scripts/sync.sh 2>&1)"; code=$?; want="$3"
+  ok "$1" '[ $code -ne 0 ] && printf "%s" "$out" | grep -q "$want" && [ -z "$(git ls-remote origin)" ]'
+}
+refuse "공개 저장소에는 올리지 않음" 200 "공개 저장소"
+refuse "비공개인지 확인하지 못하면 멈춤" 000 "확인하지 못했습니다"
+
+echo; echo "통과 $pass, 실패 $fail (임시 폴더: $TMP)"; [ "$fail" -eq 0 ]
