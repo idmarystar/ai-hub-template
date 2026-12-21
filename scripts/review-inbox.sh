@@ -51,7 +51,7 @@ $pending
 
 # 명령 실행 도구를 주지 않는다. 파일 수정은 이 폴더 안에서만 자동 허용된다.
 status=0
-"$CLAUDE" -p "$PROMPT" --max-turns 60 --permission-mode acceptEdits --tools "Read,Glob,Grep,Edit,Write" || status=$?
+"$CLAUDE" -p "$PROMPT" --max-turns 60 --permission-mode acceptEdits --tools "Read,Glob,Grep,Edit,Write" < /dev/null || status=$?
 
 # 검사: 허용한 곳에 줄을 추가하기만 했는가
 g add -A
