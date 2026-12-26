@@ -1,6 +1,6 @@
 # 공용 에이전트 지침
 
-이 파일은 모든 AI 에이전트(Claude Code, Codex 등)가 공통으로 읽는 상시 지침이다.
+이 파일은 모든 AI 에이전트(Claude Code, Codex, Hermes Agent 등)가 공통으로 읽는 상시 지침이다.
 원본 위치: `~/ai-hub/AGENTS.md`. 짧게 유지한다. 절차는 스킬로, 사실은 memory/로 나눈다.
 
 ## 저장소 안내 (~/ai-hub)
@@ -10,6 +10,7 @@
 | `skills/` | 스킬 원본 (SKILL.md) | 읽기만 |
 | `knowledge/` | 주제별 지식 노트 | 읽기만, 필요할 때 검색 |
 | `inbox/` | 사용자의 지시와 에이전트의 제안 | 새 파일 쓰기 |
+| `hermes/` | Hermes Agent 연결과 예약 작업 설정 | 읽기만 |
 | `worklog/` | 일일 기록, 주간 요약, 장기 메모리 | worklog 스킬로만 쓰기 |
 
 ## 작업 시작 시

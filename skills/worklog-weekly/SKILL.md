@@ -1,11 +1,12 @@
 ---
 name: worklog-weekly
-description: 지난주 일일 기록에서 결정, 결과, 배운 점만 골라 ~/ai-hub/worklog/weekly/YYYY-Www.md에 남기고, 오래 쓸 항목을 장기 메모리(worklog/ltm/ 노트)에 넣는다. 사용자가 "지난주 요약해줘"처럼 주간 요약을 요청할 때 쓴다.
+description: 지난주 일일 기록에서 결정, 결과, 배운 점만 골라 ~/ai-hub/worklog/weekly/YYYY-Www.md에 남기고, 오래 쓸 항목을 장기 메모리(worklog/ltm/ 노트)에 넣는다. Hermes의 매주 예약 작업이 쓰고, 사용자가 "지난주 요약해줘"처럼 주간 요약을 요청할 때도 쓴다.
 ---
 
 # 주간 요약과 장기 메모리 정리
 
 ## 언제 쓰나
+- 매주 월요일 오전 예약 작업이 지난주를 정리할 때
 - 사용자가 지난주나 특정 주(월요일부터 일요일까지)의 요약을 요청할 때
 
 ## 절차
@@ -22,7 +23,12 @@ description: 지난주 일일 기록에서 결정, 결과, 배운 점만 골라 
    - 기존 기록이 이번 결정으로 틀려졌으면 새 기록을 넣고 옛 기록을 `ltm.py retire <옛 id> --by <새 id>`로 바꾼다. 지우지 않는다.
    - 새로 넣는다: `python3 ~/ai-hub/scripts/ltm.py add --date <결정한 날> --topic "<짧은 주제>" --summary "<한 줄 요약>" --source "worklog/weekly/<주>.md" --tags <관련 태그>`
    - 주제는 기존 주제 이름을 재사용한다. `ltm.py index`로 확인한다.
-7. commit한다.
+7. Hermes로 실행 중이면 자체 메모리의 목차를 갱신한다. 다른 AI는 건너뛴다.
+   - `python3 ~/ai-hub/scripts/ltm.py index` 결과를 본다.
+   - memory 도구(target "memory")에 "ai-hub 장기 메모리 목차"로 시작하는 항목을 하나만 둔다. 없으면 add, 있으면 patch.
+   - 형식: `ai-hub 장기 메모리 목차 (조회: ltm-lookup 스킬). <주제> → <id>; ...` 900자 이내.
+   - 다 들어가지 않으면 자주 쓰는 주제와 최근 주제를 남기고 끝에 "전체는 ltm.py index"를 붙인다.
+8. commit한다.
    - `git -C ~/ai-hub add worklog/weekly/<주>.md worklog/ltm/`
    - `git -C ~/ai-hub commit -m "worklog: weekly <주> (<AI 이름>)"`
 

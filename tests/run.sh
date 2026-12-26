@@ -1,6 +1,6 @@
 #!/bin/bash
-# 임시 홈 폴더에서 설치, 정리, 연결 해제, 공개 저장소 차단을 검사한다.
-# 실제 설정과 Claude 사용량은 건드리지 않는다. 임시 폴더는 지우지 않고 위치를 알려 준다.
+# 임시 홈 폴더에서 설치, 정리, Hermes 연결, 연결 해제, 공개 저장소 차단을 검사한다.
+# 실제 설정과 AI 사용량은 건드리지 않는다. 임시 폴더는 지우지 않고 위치를 알려 준다.
 set -uo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
@@ -69,6 +69,40 @@ b="$(python3 scripts/ltm.py add --date 2026-01-12 --topic 배포 --summary "금�
 python3 scripts/ltm.py retire "$a" --by "$b" >/dev/null
 ok "장기 메모리 교체" '[ "$(python3 scripts/ltm.py search 배포 | wc -l | tr -d " ")" = 1 ] && python3 scripts/ltm.py search 배포 --all | grep -q "retired → $b"'
 ok "하루 작업 모으기" 'python3 scripts/collect_day.py "$(date +%F)" | grep -q " init$"'
+
+fresh hermes; mkdir -p "$HOME/.local/bin"
+cat > "$HOME/.local/bin/hermes" <<'FAKE'
+#!/usr/bin/env python3
+import json, os, sys, time
+home, a = os.environ["HOME"], sys.argv[1:]
+def load(name, default):
+    p = f"{home}/{name}"
+    return json.load(open(p)) if os.path.exists(p) else default
+def save(name, value):
+    json.dump(value, open(f"{home}/{name}", "w"), ensure_ascii=False)
+def session(title, source, *said):
+    return {"title": title, "source": source, "messages": [{"role": "user", "content": c, "timestamp": t} for c, t in said]}
+jobs, now = load("jobs", {}), time.time()
+if a[:2] == ["config", "get"]: print(json.dumps(load("dirs", [])))
+elif a[:2] == ["config", "set"]: save("dirs", json.loads(a[3]))
+elif a[:2] == ["cron", "list"]: print("\n".join(jobs))
+elif a[:2] == ["cron", "create"]: jobs[a[a.index("--name") + 1]] = a[2:]; save("jobs", jobs)
+elif a[:2] == ["cron", "remove"]: del jobs[a[2]]; save("jobs", jobs)
+elif a[:2] == ["sessions", "export"]:
+    with open(a[2], "w") as f:
+        for s in (session("배포 상의", "cli", ("오늘 한 말", now), ("사흘 전 말", now - 3 * 86400)), session("자동", "cron", ("예약 작업 말", now))):
+            f.write(json.dumps(s, ensure_ascii=False) + "\n")
+else: sys.exit(2)
+FAKE
+chmod +x "$HOME/.local/bin/hermes"; echo '["/other/skills"]' > "$HOME/dirs"
+bash hermes/setup.sh on >/dev/null; bash hermes/setup.sh on >/dev/null
+check_jobs='import json,sys; j=json.load(open(sys.argv[1])); assert sorted((v[0],n) for n,v in j.items())==[("30 8 * * *","worklog-daily"),("45 8 * * 1","worklog-weekly")] and all(sys.argv[2] in v for v in j.values())'
+ok "Hermes 스킬 폴더 추가, 기존 폴더 보존" '[ "$(cat "$HOME/dirs")" = "[\"/other/skills\", \"$HUB/skills\"]" ]'
+ok "Hermes 예약 작업 두 개 등록" 'python3 -c "$check_jobs" "$HOME/jobs" "$HUB"'
+day="$(python3 scripts/collect_day.py "$(date +%F)")"
+ok "그날의 Hermes 대화만 모으기" 'printf "%s" "$day" | grep -q "오늘 한 말" && ! printf "%s" "$day" | grep -qE "사흘 전 말|예약 작업 말"'
+bash hermes/setup.sh off >/dev/null
+ok "Hermes 연결 해제" '[ "$(cat "$HOME/dirs")" = "[\"/other/skills\"]" ] && [ "$(cat "$HOME/jobs")" = "{}" ]'
 
 fresh sync
 git init -q --bare "$HOME/remote/me/hub.git"; git remote add origin "$HOME/remote/me/hub.git"; mkdir "$HOME/bin"
