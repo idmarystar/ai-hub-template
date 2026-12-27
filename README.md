@@ -1,17 +1,32 @@
 # ai-hub
 
-Claude Code, Codex, Hermes Agent가 같은 지침, 스킬, 기억을 쓰게 해주는 개인용 저장소 템플릿. Hermes Agent가 매일 작업을 기록하고 매주 장기 메모리로 정리한다.
+특정 PC에 종속되던 AI 작업 환경을 클라우드 저장소(GitHub)로 옮기는 개인용 템플릿. 지침, 메모리, 스킬, 지식 문서, 작업 기록을 Obsidian 볼트 한 곳에 저장하고 Git으로 동기화한다. 저장소를 연결한 컴퓨터라면 장소와 기기에 관계없이 Claude Code, Codex, Hermes Agent가 같은 맥락에서 작업을 이어 갈 수 있다.
 
-> One repo for the instructions, skills and memory that Claude Code, Codex and Hermes Agent share. Hermes keeps the daily log and long-term memory. (Docs in Korean)
+> An Obsidian vault used as the shared database for Claude Code, Codex and Hermes Agent, synced through a private GitHub repo so work can continue on any connected computer. (Docs in Korean)
 
 ## 왜 만들었나
-AI 도구를 여러 개 쓰면 같은 규칙을 도구마다 적게 된다. 그렇다고 AI가 직접 고치게 두면 어느새 규칙이 바뀌거나 사라진다.
+AI 도구의 지침과 기억은 설치한 컴퓨터에 남는다. 컴퓨터나 도구를 바꾸면 같은 규칙을 다시 적게 된다. 그렇다고 AI가 직접 고치게 두면 어느새 규칙이 바뀌거나 사라진다.
 
 그래서 지침은 한곳에 모으고, AI는 고치고 싶은 내용을 `inbox/`에만 남긴다. 정리 스크립트가 검사해서 통과한 것만 반영한다.
 
 지난 결정도 대화가 끝나면 잊힌다. 그래서 Hermes Agent가 날마다 한 일을 적고, 다시 쓸 결정만 골라 장기 메모리에 남긴다.
 
 ## 동작 방식
+### 저장과 동기화
+```mermaid
+flowchart LR
+  P[다른 컴퓨터<br/>같은 볼트의 복제본] <--> G[GitHub 비공개 저장소]
+  G <-->|Git 동기화| V[(Obsidian 볼트<br/>DB 역할)]
+  V --> L[Claude Code, Codex, Hermes Agent]
+  U[사용자] <-->|Obsidian에서 조회, 수정| V
+```
+
+별도 DB 서버 없이 폴더 하나를 Obsidian 볼트이자 Git 저장소로 쓴다. 데이터는 모두 Markdown 파일이고 변경 이력은 Git에 남는다.
+
+- **장기 메모리:** 노트 하나에 사실 하나를 적고 날짜, 주제, 태그, 원본 위치, 상태를 속성으로 둔다.
+- **사용자:** Obsidian에서 노트를 고치고 Dataview 표로 조회한다.
+- **에이전트:** 같은 Markdown 파일을 읽는다. 공통 형식인 `AGENTS.md`와 `SKILL.md`를 쓰므로 도구마다 규칙을 다시 적지 않는다.
+
 ### 지침을 고칠 때
 ```mermaid
 flowchart LR
@@ -56,7 +71,10 @@ macOS나 Linux에서 git, python3, Claude Code가 필요하다. Codex와 Hermes 
    bash ~/ai-hub/scripts/setup.sh
    ```
 4. `memory/profile.md`와 `memory/preferences.md`를 내 정보로 고친다.
-5. 작업 기록을 자동으로 남기려면 [Hermes Agent를 연결한다](hermes/README.md#켜기).
+5. Obsidian에서 **보관함 폴더 열기**로 `~/ai-hub`를 연다. `worklog/ltm.md`의 표를 보려면 Dataview 플러그인을 설치한다. Obsidian이 없어도 에이전트는 그대로 동작한다.
+6. 작업 기록을 자동으로 남기려면 [Hermes Agent를 연결한다](hermes/README.md#켜기).
+
+다른 컴퓨터에서도 쓰려면 그 컴퓨터에서 2번과 3번을 하고, 작업 전후에 `sync.sh`를 실행한다. inbox 정리와 Hermes 예약 작업은 한 대에서만 켠다.
 
 ## 사용하기
 | 할 일 | 방법 |
@@ -86,8 +104,6 @@ inbox를 정리할 때마다 Claude 사용량이 든다. inbox가 비어 있으�
 | `hermes/` | Hermes Agent 연결과 예약 작업 |
 | `scripts/` | 설치, 정리, 동기화 도구 |
 | `tests/` | 스크립트 검사 |
-
-Obsidian에서 이 폴더를 볼트로 열어서 봐도 된다. `worklog/ltm.md`의 표는 Dataview 플러그인이 있어야 보인다.
 
 ## 주의
 - API 키는 이 폴더에 두지 않는다. commit 전에 키처럼 보이는 값을 막긴 하지만 전부 잡지는 못한다.
