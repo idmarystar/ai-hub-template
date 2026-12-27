@@ -56,6 +56,7 @@ def split(text, name):
         topic = re.search(r'^topic:\s*"?(.*?)"?\s*$', front.group(1), re.M)
         if topic:
             base = [topic.group(1)]
+    text = re.sub(r"^```dataview\w*\n.*?^```[ \t]*$", "", text, flags=re.S | re.M)  # 조회 명령일 뿐 기록이 아니다
     path, body, parts, fenced = {}, [], [], False
 
     def close():

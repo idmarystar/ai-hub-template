@@ -95,6 +95,10 @@ old="$(python3 scripts/ltm.py add --date 2026-01-05 --topic 옛규칙 --summary 
 ok "제목 단위로 찾고 파일 위치를 알려 줌" 'rag search "이전 버전으로 돌린다" --top 1 | grep -q "knowledge/deploy.md | 배포 > 롤백"'
 ok "비공개 폴더, 비밀 값, 숨김 파일, 교체된 기록은 색인하지 않음" '! grep -qE "비공개 폴더 내용|sk-a|숨김파일내용|교체된 내용" "$HOME/embedded" && ! grep -qE "sk-a|비공개 폴더 내용" .rag/index.db'
 ok "건너뛴 파일은 값 없이 이름만 알림" 'rag index >/dev/null; grep -q "knowledge/key.md" "$HOME/err" && ! grep -q "sk-a" "$HOME/err"'
+python3 scripts/ltm.py add --date 2026-01-06 --topic 지도 --summary "기본 지도를 쓴다" --source x >/dev/null
+printf '# 표\n설명 글\n```dataview\nTABLE 조회명령\n```\n표 뒤의 글\n' > worklog/table.md
+ok "제목 없는 메모리 노트는 주제로 찾음" 'rag search "기본 지도를 쓴다" --top 1 | grep -q "worklog/ltm/mem-0002.md | 지도" && ! grep -q "superseded_by" "$HOME/embedded"'
+ok "Dataview 조회 코드는 빼고 앞뒤 글만 색인" 'grep -q "설명 글.*표 뒤의 글" "$HOME/embedded" && ! grep -q "조회명령" "$HOME/embedded"'
 ok "바뀐 것이 없으면 다시 색인하지 않음" '[ "$(rag index)" = "다시 색인 0개, 제거 0개" ]'
 printf '# 회의\n40분으로 잡는다.\n' > knowledge/meeting.md; mv knowledge/deploy.md "$HOME/"
 ok "바뀐 파일만 다시 색인, 없어진 파일 제거" '[ "$(rag index)" = "다시 색인 1개, 제거 1개" ] && ! rag search 배포 --top 50 | grep -q deploy.md && rag search 회의 --top 50 | grep -q 40분'
