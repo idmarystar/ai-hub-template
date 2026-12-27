@@ -27,6 +27,31 @@ flowchart LR
 - **사용자:** Obsidian에서 노트를 고치고 Dataview 표로 조회한다.
 - **에이전트:** 같은 Markdown 파일을 읽는다. 공통 형식인 `AGENTS.md`와 `SKILL.md`를 쓰므로 도구마다 규칙을 다시 적지 않는다.
 
+### 기록을 찾을 때
+```mermaid
+flowchart LR
+  N[Markdown 기록] -->|제목 단위로 나눔| E[임베딩 모델]
+  E --> D[(SQLite 색인)]
+  Q[질문] --> E2[같은 모델] --> D
+  D -->|뜻이 가까운 조각과 파일 위치| A[에이전트가 읽고 답함]
+```
+
+장기 메모리의 키워드 검색(`ltm.py`)은 적힌 단어를 알아야 찾는다. 의미 검색(`rag.py`)은 표현이 달라도 뜻이 가까운 기록을 찾는다. RAG 구조에서 검색까지만 맡고, 답은 부른 에이전트가 찾은 기록을 근거로 쓴다.
+
+- **로컬 처리:** 공개 모델 [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)을 이 컴퓨터에서 돌린다. 검색할 때 기록을 밖으로 보내지 않는다. 다만 결과를 읽는 에이전트는 자기 모델 서버로 보낸다.
+- **색인:** SQLite 파일 하나에 저장하고 바뀐 파일만 다시 넣는다. Git에는 올리지 않고 컴퓨터마다 만든다.
+- **제외:** `.ragignore` 파일을 둔 폴더, 숨김 파일, 키처럼 보이는 값이 든 파일은 색인하지 않는다.
+- **한계:** 답이 없어도 가장 가까운 기록을 돌려준다. 에이전트가 읽고 판단한다.
+
+가상 기록 22개와 질문 20개로 비교한 결과다. 정답 파일이 5위 안에 든 질문 수를 셌다. `rag.py eval`로 다시 잴 수 있다.
+
+| 질문 | 키워드 검색 | 의미 검색 |
+| --- | --- | --- |
+| 기록과 단어가 겹치는 질문 6개 | 6 | 6 |
+| 다르게 표현한 질문 14개 | 1 | 12 |
+
+키워드 검색은 질문의 단어가 그대로 든 기록만 센 단순한 방식이다. 기록 수가 적어 실제 기록에서의 정확도를 뜻하지는 않는다. "사이트가 다운되면 누가 알려?"처럼 의미 검색이 놓친 질문도 있다.
+
 ### 지침을 고칠 때
 ```mermaid
 flowchart LR
@@ -73,6 +98,10 @@ macOS나 Linux에서 git, python3, Claude Code가 필요하다. Codex와 Hermes 
 4. `memory/profile.md`와 `memory/preferences.md`를 내 정보로 고친다.
 5. Obsidian에서 **보관함 폴더 열기**로 `~/ai-hub`를 연다. `worklog/ltm.md`의 표를 보려면 Dataview 플러그인을 설치한다. Obsidian이 없어도 에이전트는 그대로 동작한다.
 6. 작업 기록을 자동으로 남기려면 [Hermes Agent를 연결한다](hermes/README.md#켜기).
+7. 의미 검색을 쓰려면 모델을 받는다. Python 3.12 이상과 디스크 약 650MB가 필요하고 `.rag/`에만 저장된다. 받지 않아도 나머지 기능은 그대로 쓸 수 있다.
+   ```bash
+   python3 ~/ai-hub/scripts/rag.py setup
+   ```
 
 다른 컴퓨터에서도 쓰려면 그 컴퓨터에서 2번과 3번을 하고, 작업 전후에 `sync.sh`를 실행한다. inbox 정리와 Hermes 예약 작업은 한 대에서만 켠다.
 
@@ -86,6 +115,7 @@ macOS나 Linux에서 git, python3, Claude Code가 필요하다. Codex와 Hermes 
 | 매일 작업 기록, 매주 요약 | `bash ~/ai-hub/hermes/setup.sh on` (끄기: `off`) |
 | 작업 기록을 바로 만들기 | AI에게 "어제 일일 기록 만들어줘", "지난주 요약해줘"라고 말한다 |
 | 지난 결정 찾기 | `python3 ~/ai-hub/scripts/ltm.py search <키워드>` |
+| 뜻으로 기록 찾기 | `python3 ~/ai-hub/scripts/rag.py search "<질문>"` (처음 한 번 `rag.py setup`) |
 | 스킬 추가 | `skills/<이름>/SKILL.md`를 만들고 `bash ~/ai-hub/scripts/link.sh` |
 | 여러 컴퓨터 맞추기 | `bash ~/ai-hub/scripts/sync.sh` (GitHub 비공개 저장소만) |
 | 연결 해제 | `bash ~/ai-hub/scripts/unlink.sh` |
@@ -103,7 +133,8 @@ inbox를 정리할 때마다 Claude 사용량이 든다. inbox가 비어 있으�
 | `worklog/` | 일일 기록, 주간 요약, 장기 메모리 |
 | `hermes/` | Hermes Agent 연결과 예약 작업 |
 | `scripts/` | 설치, 정리, 동기화 도구 |
-| `tests/` | 스크립트 검사 |
+| `tests/` | 스크립트 검사, 의미 검색 비교용 가상 기록 |
+| `.rag/` | 의미 검색 모델과 색인 (Git 제외) |
 
 ## 주의
 - API 키는 이 폴더에 두지 않는다. commit 전에 키처럼 보이는 값을 막긴 하지만 전부 잡지는 못한다.

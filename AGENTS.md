@@ -18,6 +18,7 @@
 - 특정 프로젝트 작업이면 `~/ai-hub/memory/projects/<프로젝트>.md`가 있는지 확인하고 읽는다.
 - `~/ai-hub/inbox/directives/`의 파일을 읽는다. 아직 이 문서에 합쳐지지 않은 사용자의 직접 지시이며, 현재 유효한 규칙으로 따른다.
 - 지난 결정이나 작업 맥락이 필요하면 `python3 ~/ai-hub/scripts/ltm.py search <키워드>`로 장기 메모리를 먼저 찾는다.
+- 키워드로 못 찾거나 어느 파일에 있는지 모르면 `python3 ~/ai-hub/scripts/rag.py search "<질문>"`으로 뜻이 가까운 기록을 찾는다. 절차와 답하는 기준은 `rag-search` 스킬을 따른다.
 
 ## 공용 지침으로 올리기
 - 사용자가 "공용 지침으로 올려줘"라고 하면 `~/ai-hub/inbox/directives/YYYY-MM-DD-<짧은이름>.md` 파일을 만든다.

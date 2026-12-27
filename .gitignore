@@ -12,3 +12,6 @@ __pycache__/
 # 실행 중에만 쓰는 파일
 inbox/.done
 .review.lock
+
+# 의미 검색 모델과 색인. 컴퓨터마다 다시 만든다
+.rag/

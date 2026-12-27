@@ -1,0 +1,20 @@
+overlap	서버 배포는 무슨 요일에 해?	knowledge/deploy.md
+overlap	카드 승인이 실패하면 어떻게 해?	knowledge/payment.md
+overlap	독서 앱 오프라인 저장은 뭘로 해?	worklog/ltm/mem-0001.md
+overlap	회의는 기본 몇 분이야?	knowledge/meeting.md
+overlap	상품 목록 캐시 만료 시간은?	knowledge/caching.md
+overlap	리뷰 요청에는 언제까지 답해야 해?	knowledge/code-review.md
+paraphrase	새 버전에 문제가 생기면 뭐부터 해?	knowledge/deploy.md
+paraphrase	자료가 날아갔을 때를 대비해 뭘 해 두지?	knowledge/backup.md
+paraphrase	개인정보가 새지 않게 조심할 것은?	knowledge/logging.md
+paraphrase	한밤중에 고객 휴대폰을 울려도 돼?	knowledge/push.md
+paraphrase	돈을 돌려받을 수 있는 조건은?	knowledge/payment.md
+paraphrase	시각장애인도 쓸 수 있게 하려면?	knowledge/images.md
+paraphrase	AI 사용료를 아끼려면?	knowledge/llm-cost.md
+paraphrase	사이트가 다운되면 누가 알려?	knowledge/incident.md
+paraphrase	해외 진출은 어느 나라부터야?	memory/projects/travel-app.md
+paraphrase	책 읽는 서비스는 어떻게 돈을 벌어?	memory/projects/reading-app.md
+paraphrase	아침에 미팅 잡아도 될까?	memory/work-style.md
+paraphrase	구형 폰에서 버벅이던 건 어떻게 고쳤어?	worklog/daily/2026-01-06.md
+paraphrase	왜 구글 지도를 안 쓰기로 했지?	worklog/ltm/mem-0002.md
+paraphrase	QA를 전부 자동화하지 않은 이유는?	worklog/ltm/mem-0005.md

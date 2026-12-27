@@ -10,7 +10,7 @@ ok() { if eval "$2"; then pass=$((pass+1)); echo "통과: $1"; else fail=$((fail
 
 fresh() {   # 새 홈 폴더에 템플릿을 복사하고 첫 commit을 만든다
   export HOME="$TMP/$1"; HUB="$HOME/ai-hub"; mkdir -p "$HUB"
-  (cd "$SRC" && tar --exclude ./.git -cf - .) | (cd "$HUB" && tar -xf -)
+  (cd "$SRC" && tar --exclude ./.git --exclude ./.rag -cf - .) | (cd "$HUB" && tar -xf -)
   cd "$HUB" || exit 1
   git init -q -b main; git add -A; git commit -q -m init
 }
@@ -69,6 +69,39 @@ b="$(python3 scripts/ltm.py add --date 2026-01-12 --topic 배포 --summary "금�
 python3 scripts/ltm.py retire "$a" --by "$b" >/dev/null
 ok "장기 메모리 교체" '[ "$(python3 scripts/ltm.py search 배포 | wc -l | tr -d " ")" = 1 ] && python3 scripts/ltm.py search 배포 --all | grep -q "retired → $b"'
 ok "하루 작업 모으기" 'python3 scripts/collect_day.py "$(date +%F)" | grep -q " init$"'
+
+fresh rag
+cat > "$HOME/embed" <<'FAKE'
+#!/usr/bin/env python3
+# 가짜 모델: 두 글자씩 끊어 센 값을 벡터로 쓴다. 부른 횟수도 남긴다.
+import json, math, os, sys, zlib
+texts, out = json.load(sys.stdin), []
+open(os.environ["HOME"] + "/embedded", "a").write("".join(t.replace("\n", " ") + "\n" for t in texts))
+for t in texts:
+    v = [0.0] * 64
+    for i in range(len(t) - 1): v[zlib.crc32(t[i:i + 2].encode()) % 64] += 1
+    n = math.sqrt(sum(x * x for x in v)) or 1
+    out.append([x / n for x in v])
+print(json.dumps(out))
+FAKE
+rag() { HUB_RAG_EMBED="python3 $HOME/embed" python3 scripts/rag.py "$@" 2>"$HOME/err"; }
+mkdir -p knowledge/private
+printf '# 배포\n## 시간\n화요일 오전에 올린다.\n## 롤백\n이전 버전으로 돌린다.\n' > knowledge/deploy.md
+printf '# 회의\n25분으로 잡는다.\n' > knowledge/meeting.md
+printf '# 비밀\n비공개 폴더 내용\n' > knowledge/private/a.md; touch knowledge/private/.ragignore
+printf '# 열쇠\nkey sk-%s\n' "$(printf 'a%.0s' $(seq 30))" > knowledge/key.md
+printf 'API_KEY=숨김파일내용\n' > knowledge/.env; printf '# 숨김\n숨김파일내용\n' > knowledge/.hidden.md
+old="$(python3 scripts/ltm.py add --date 2026-01-05 --topic 옛규칙 --summary "교체된 내용" --source x)"; python3 scripts/ltm.py retire "$old" >/dev/null
+ok "제목 단위로 찾고 파일 위치를 알려 줌" 'rag search "이전 버전으로 돌린다" --top 1 | grep -q "knowledge/deploy.md | 배포 > 롤백"'
+ok "비공개 폴더, 비밀 값, 숨김 파일, 교체된 기록은 색인하지 않음" '! grep -qE "비공개 폴더 내용|sk-a|숨김파일내용|교체된 내용" "$HOME/embedded" && ! grep -qE "sk-a|비공개 폴더 내용" .rag/index.db'
+ok "건너뛴 파일은 값 없이 이름만 알림" 'rag index >/dev/null; grep -q "knowledge/key.md" "$HOME/err" && ! grep -q "sk-a" "$HOME/err"'
+ok "바뀐 것이 없으면 다시 색인하지 않음" '[ "$(rag index)" = "다시 색인 0개, 제거 0개" ]'
+printf '# 회의\n40분으로 잡는다.\n' > knowledge/meeting.md; mv knowledge/deploy.md "$HOME/"
+ok "바뀐 파일만 다시 색인, 없어진 파일 제거" '[ "$(rag index)" = "다시 색인 1개, 제거 1개" ] && ! rag search 배포 --top 50 | grep -q deploy.md && rag search 회의 --top 50 | grep -q 40분'
+printf 'token sk-%s\n' "$(printf 'b%.0s' $(seq 30))" >> knowledge/meeting.md
+ok "나중에 비밀 값이 들어간 파일은 색인에서 제거" '[ "$(rag index)" = "다시 색인 0개, 제거 1개" ]'
+ok "색인은 git에 올라가지 않음" '[ -f .rag/index.db ] && ! git status --porcelain | grep -q "\.rag"'
+ok "모델이 없으면 준비 방법을 알림" '! python3 scripts/rag.py search 배포 >"$HOME/out" 2>&1 && grep -q "rag.py setup" "$HOME/out"'
 
 fresh hermes; mkdir -p "$HOME/.local/bin"
 cat > "$HOME/.local/bin/hermes" <<'FAKE'
